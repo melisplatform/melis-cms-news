@@ -55,6 +55,30 @@ class MelisCmsNewsTagsTable extends MelisGenericTable
 
 
     /**
+     * Removes the tag links of a news. The link table is shared by every kind of tagged content, so
+     * unlike the category links nothing removes them with the news. Nothing to do when the tags
+     * module's table doesn't exist (MelisCmsTags is optional).
+     *
+     * @return int number of links removed
+     */
+    public function deleteNewsTags($newsId): int
+    {
+        $adapter = $this->getTableGateway()->getAdapter();
+        $row = $adapter->query(
+            'SELECT COUNT(*) AS nb FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?',
+            [self::TABLE]
+        )->current();
+        if (!$row || (int) ((array) $row)['nb'] === 0) {
+            return 0;
+        }
+
+        $sql = new Sql($adapter);
+        $delete = $sql->delete(self::TABLE)->where(['entity_id' => (int) $newsId, 'entity_type' => self::ENTITY_TYPE]);
+
+        return (int) $sql->prepareStatementForSqlObject($delete)->execute()->getAffectedRows();
+    }
+
+    /**
      * Syncs the values in a pivot table<br/>
      * Sample Usage: syncPivotTable($this->getTableGateway()->getAdapter(), 'melis_cms_tag_entity', 'entity_id', 'tag_id', $newsId, $newValues);<br/>
      */

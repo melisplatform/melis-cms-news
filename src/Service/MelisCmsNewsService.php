@@ -236,6 +236,8 @@ class MelisCmsNewsService extends MelisGeneralService
                 if ($seoData) {
                     $seoDeleteResults = empty($newsSeoTable->deleteByField('cnews_id', $arrayParameters['newsId'])) ? false : true;
                 }
+                // Remove its tag links too (the category links go with the news)
+                $this->getServiceManager()->get('MelisCmsNewsTagsTable')->deleteNewsTags($arrayParameters['newsId']);
                 if ($newsTextDeleteResults && $seoDeleteResults) {
                     $results = true;
                 }
