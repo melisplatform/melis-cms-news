@@ -249,6 +249,7 @@ class MelisCmsNewsReactApiController extends MelisAbstractActionController
 
     public function saveAction(): HttpResponse
     {
+        if ($deny = $this->denyUnlessVerb(['POST'])) { return $deny; }
         if ($deny = $this->denyUnlessAccess()) { return $deny; }
 
         try {
@@ -370,6 +371,7 @@ class MelisCmsNewsReactApiController extends MelisAbstractActionController
 
     public function deleteAction(): HttpResponse
     {
+        if ($deny = $this->denyUnlessVerb(['POST', 'DELETE'])) { return $deny; }
         if ($deny = $this->denyUnlessAccess()) { return $deny; }
         if ($deny = $this->denyUnlessCan('delete')) { return $deny; }
 
@@ -728,6 +730,7 @@ class MelisCmsNewsReactApiController extends MelisAbstractActionController
     /** POST /news/comments/save — créer/éditer un commentaire (BO → approuvé d'office). */
     public function commentSaveAction(): HttpResponse
     {
+        if ($deny = $this->denyUnlessVerb(['POST'])) { return $deny; }
         if ($deny = $this->denyUnlessAccess()) { return $deny; }
         if ($deny = $this->denyUnlessCan('edit')) { return $deny; }
 
@@ -780,6 +783,8 @@ class MelisCmsNewsReactApiController extends MelisAbstractActionController
     /** Facteur commun approve/refuse/delete (même garde + résolution service). */
     private function commentModerate(string $op): HttpResponse
     {
+        // Mutation: POST/DELETE only (405 otherwise).
+        if ($deny = $this->denyUnlessVerb($op === 'delete' ? ['POST', 'DELETE'] : ['POST'])) { return $deny; }
         if ($deny = $this->denyUnlessAccess()) { return $deny; }
         if ($deny = $this->denyUnlessCan($op === 'delete' ? 'delete' : 'edit')) { return $deny; }
 
@@ -792,6 +797,12 @@ class MelisCmsNewsReactApiController extends MelisAbstractActionController
             $cid = (int) $this->params('cid');
             if (!$cid) {
                 return $this->jsonResponse(['success' => false, 'error' => 'Missing id'], 400);
+            }
+
+            // Only News comments can be moderated from the News tool.
+            $comment = $svc->getCommentById($cid);
+            if (empty($comment) || (($comment['mccom_type'] ?? '') !== 'NEWS')) {
+                return $this->jsonResponse(['success' => false, 'error' => 'Not a NEWS comment'], 404);
             }
 
             switch ($op) {
@@ -1246,6 +1257,21 @@ class MelisCmsNewsReactApiController extends MelisAbstractActionController
                 return $this->jsonResponse(['success' => false, 'error' => 'Forbidden'], 403);
             }
         } catch (\Throwable) {}
+        return null;
+    }
+
+    /**
+     * Restricts a mutating endpoint to the given HTTP verbs. Returns the 405 response or null.
+     */
+    private function denyUnlessVerb(array $verbs): ?HttpResponse
+    {
+        $method = strtoupper($this->getRequest()->getMethod());
+        if (!in_array($method, $verbs, true)) {
+            return $this->jsonResponse(
+                ['success' => false, 'error' => implode(' or ', $verbs) . ' required'],
+                405
+            );
+        }
         return null;
     }
 }

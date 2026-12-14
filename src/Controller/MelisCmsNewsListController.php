@@ -16,6 +16,12 @@ use MelisCore\Controller\MelisAbstractActionController;
 
 class MelisCmsNewsListController extends MelisAbstractActionController
 {
+    /**
+     * Read by MelisCoreAuthorizationListener: direct HTTP requests to this controller
+     * require the News tool right (same as the WorkflowComments controller).
+     */
+    const MELIS_KEY = 'meliscmsnews_tools_section';
+
     /** @INFO: Tool access check. */
     private function hasAccess($key)
     {

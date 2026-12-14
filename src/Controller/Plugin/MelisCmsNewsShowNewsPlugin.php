@@ -114,8 +114,19 @@ class MelisCmsNewsShowNewsPlugin extends MelisTemplatingPlugin
             }
 
             /** Return news data for Preview Tab */
+            // 'previewtab' requires a back-office identity.
             if (!empty($data['renderMode']) && $data['renderMode'] === "previewtab") {
-                $newsData = $newsDataRes;
+                $hasBoIdentity = false;
+                if ($this->getServiceManager()->has('MelisCoreAuth')) {
+                    try {
+                        $hasBoIdentity = $this->getServiceManager()->get('MelisCoreAuth')->hasIdentity();
+                    } catch (\Throwable $ex) {
+                        $hasBoIdentity = false;
+                    }
+                }
+                if ($hasBoIdentity) {
+                    $newsData = $newsDataRes;
+                }
             }
         }
         # add user account
@@ -342,16 +353,30 @@ class MelisCmsNewsShowNewsPlugin extends MelisTemplatingPlugin
 
         // template_path is mendatory for all plugins
         if (!empty($parameters['template_path']))
-            $xmlValueFormatted .= "\t\t" . '<template_path><![CDATA[' . $parameters['template_path'] . ']]></template_path>';
+            $xmlValueFormatted .= "\t\t" . '<template_path>' . $this->xmlCdata($parameters['template_path']) . '</template_path>';
         if (!empty($parameters['newsId']))
-            $xmlValueFormatted .= "\t\t" . '<newsId><![CDATA[' . $parameters['newsId'] . ']]></newsId>';
+            $xmlValueFormatted .= "\t\t" . '<newsId>' . $this->xmlCdata($parameters['newsId']) . '</newsId>';
 
         // Something has been saved, let's generate an XML for DB
-        $xmlValueFormatted = "\t" . '<' . $this->pluginXmlDbKey . ' id="' . $parameters['melisPluginId'] . '">' .
+        $xmlValueFormatted = "\t" . '<' . $this->pluginXmlDbKey . ' id="' . $this->xmlAttr($parameters['melisPluginId']) . '">' .
             $xmlValueFormatted .
             "\t" . '</' . $this->pluginXmlDbKey . '>' . "\n";
 
         return $xmlValueFormatted;
+    }
+
+    /**
+     * Neutralises ']]>' in content placed in a CDATA section.
+     */
+    private function xmlCdata($value)
+    {
+        return '<![CDATA[' . str_replace(']]>', ']]]]><![CDATA[>', (string) $value) . ']]>';
+    }
+
+    /** Escape for an XML attribute context. */
+    private function xmlAttr($value)
+    {
+        return htmlspecialchars((string) $value, ENT_QUOTES | ENT_XML1, 'UTF-8');
     }
 
     /**

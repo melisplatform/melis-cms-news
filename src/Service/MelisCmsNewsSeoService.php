@@ -182,15 +182,52 @@ class MelisCmsNewsSeoService extends MelisGeneralService
 	}
 
 	/**
+	 * True when the news is publicly visible (active, publish date reached, not
+	 * unpublished) OR the caller has a back-office identity.
+	 */
+	public function isNewsVisibleForRequest($newsId)
+	{
+		try {
+			if ($this->getServiceManager()->has('MelisCoreAuth')
+				&& $this->getServiceManager()->get('MelisCoreAuth')->hasIdentity()) {
+				return true;
+			}
+		} catch (\Throwable $ex) {
+			// no auth service on this request — fall through to the publication check
+		}
+
+		try {
+			$news = $this->getServiceManager()->get('MelisCmsNewsTable')->getEntryById((int) $newsId)->current();
+		} catch (\Throwable $ex) {
+			return false;
+		}
+		if (empty($news) || empty($news->cnews_status)) {
+			return false;
+		}
+		if (empty($news->cnews_publish_date) || strtotime($news->cnews_publish_date) > time()) {
+			return false;
+		}
+		if (!empty($news->cnews_unpublish_date) && strtotime($news->cnews_unpublish_date) <= time()) {
+			return false;
+		}
+		return true;
+	}
+
+	/**
 	 * Updates the title, description and canonical of the news detail page
-	 * 
-	 * @param int $news Id 
+	 *
+	 * @param int $news Id
 	 * @param int $idPage Id of page asked
 	 * @param string $contentGenerated Content to be changed
 	 */
 	public function updateTitleAndDescription($newsId, $idPage, $contentGenerated)
 	{
 		$newContent = $contentGenerated;
+
+		// Title/meta/canonical only for publicly visible news (or back-office users).
+		if (!$this->isNewsVisibleForRequest($newsId)) {
+			return $contentGenerated;
+		}
 
 		// Check for SEO URL first from the news seo table
 		$newsSeoService = $this->getServiceManager()->get('MelisCmsNewsSeoService');
@@ -202,8 +239,8 @@ class MelisCmsNewsSeoService extends MelisGeneralService
 			 * Description tag
 			 */
 			if (!empty($newsDetailSeo->cnews_seo_meta_description)) {
-				$metaDescription = addslashes($newsDetailSeo->cnews_seo_meta_description);
-				$metaDescription = str_replace("\'", "'", $metaDescription);
+				// HTML-escaped for the content attribute context.
+				$metaDescription = htmlspecialchars($newsDetailSeo->cnews_seo_meta_description, ENT_QUOTES, 'UTF-8');
 
 				$descriptionTag = "\n\t<meta name=\"description\" content=\"$metaDescription\" />\n";
 				$descriptionRegex = '/(<meta[^>]*name=[\"\']description[\"\'][^>]*content=[\"\'](.*?)[\"\'][^>]*>)/i';
@@ -236,8 +273,8 @@ class MelisCmsNewsSeoService extends MelisGeneralService
 			}
 
 			if ($metaTitle != '') {
-				$metaTitle = addslashes($metaTitle);
-				$metaTitle = str_replace("\'", "'", $metaTitle);
+				// HTML-escaped.
+				$metaTitle = htmlspecialchars($metaTitle, ENT_QUOTES, 'UTF-8');
 
 				$titleTag = "<title>$metaTitle</title>";
 				$titleReg = '/\<title\>+(.*?)+\<\/title>/';
@@ -261,8 +298,8 @@ class MelisCmsNewsSeoService extends MelisGeneralService
 			 * Canonical Tag
 			 */
 			if (!empty($newsDetailSeo->cnews_seo_canonical)) {
-				$canonicalUrl = addslashes($newsDetailSeo->cnews_seo_canonical);
-				$canonicalUrl = str_replace("\'", "'", $canonicalUrl);
+				// HTML-escaped for the href attribute context.
+				$canonicalUrl = htmlspecialchars($newsDetailSeo->cnews_seo_canonical, ENT_QUOTES, 'UTF-8');
 
 				$canonicalUrlTag = "\n\t<link rel=\"canonical\" href=\"$canonicalUrl\" />\n";
 				$canonicalRegex = '/(<link[^>]*rel=[\"\']canonical[\"\'][^>]*href=[\"\'](.*?)[\"\'][^>]*>)/i';
