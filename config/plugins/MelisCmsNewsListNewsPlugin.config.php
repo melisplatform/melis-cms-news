@@ -6,6 +6,9 @@ return array(
             'plugins' => array(
                 'MelisCmsNewsListNewsPlugin' => array(
                     'front' => array(
+                        // Keys listed here are excluded from the front GET/POST merge
+                        // into the plugin config (MelisTemplatingPlugin::updateFrontConfig).
+                        'sub_plugins_params' => array('files'),
                         'template_path' => array('MelisCmsNews/listnews'),
                         'id' => 'listnews',
                         

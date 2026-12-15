@@ -41,10 +41,16 @@ class MelisCmsNewsSeoRedirectUrlListener extends MelisFrontSEODispatchRouterAbst
                     return;
                 } else {
 
-                    //get first the redirect url if there are any            
+                    //get first the redirect url if there are any
                     $newsSeoService = $sm->get('MelisCmsNewsSeoService');
                     $newsSeoData = $newsSeoService->getSeoData($newsId, $idPage)->current();
-                      
+
+                    // The 301 of a news that is not publicly visible is only fired for
+                    // back-office users.
+                    if (!empty($newsSeoData) && !$newsSeoService->isNewsVisibleForRequest($newsId)) {
+                        $newsSeoData = null;
+                    }
+
                     if (!empty($newsSeoData)) {
                         if (!empty($newsSeoData->cnews_seo_url_redirect)) {
                             $params['301_type'] = 'seoURL';

@@ -538,13 +538,16 @@ $(function() {
                 if ( $this.attr('disabled') == undefined ) {
                     melisCoreTool.pending('.news-workflow');
                     var news    = $this.closest('tr'),
-                        newsId  = news.attr('id');
+                        // Row id and title are escaped before being placed in the JS
+                        // snippet (wfOpeningJs): numeric id, title as a JS string literal
+                        // (.text() decodes the HTML escaping of the datatable cell).
+                        newsId  = parseInt(news.attr('id'), 10) || 0;
                         MelisCmsNewsId = newsId;
                         var newsTitle = news.find("td:eq(2)").text();
                         var pageData = {
                             wfDetails: newsTitle + ' (' + newsId + ')',
                             wfId: newsId,
-                            wfOpeningJs: "melisHelper.tabOpen('" + newsTitle + "', 'fa fa-rss fa-2x',  '"+newsId+"_id_meliscmsnews_page', 'meliscmsnews_page', { newsId: " + newsId + " });",
+                            wfOpeningJs: "melisHelper.tabOpen(" + JSON.stringify(String(newsTitle)) + ", 'fa fa-rss fa-2x',  '"+newsId+"_id_meliscmsnews_page', 'meliscmsnews_page', { newsId: " + newsId + " });",
                             wfType: 'NEWS'
                         };
                         renderNewsWorkFlowModal(pageData, ".news-workflow");                        
