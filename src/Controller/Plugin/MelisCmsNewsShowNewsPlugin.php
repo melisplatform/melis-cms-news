@@ -115,24 +115,15 @@ class MelisCmsNewsShowNewsPlugin extends MelisTemplatingPlugin
 
             /** Return news data for Preview Tab */
             // 'previewtab' requires a back-office identity.
-            if (!empty($data['renderMode']) && $data['renderMode'] === "previewtab") {
-                $hasBoIdentity = false;
-                if ($this->getServiceManager()->has('MelisCoreAuth')) {
-                    try {
-                        $hasBoIdentity = $this->getServiceManager()->get('MelisCoreAuth')->hasIdentity();
-                    } catch (\Throwable $ex) {
-                        $hasBoIdentity = false;
-                    }
-                }
-                if ($hasBoIdentity) {
-                    $newsData = $newsDataRes;
-                }
+            if (!empty($data['renderMode']) && $data['renderMode'] === "previewtab" && $newsSrv->isBackOfficePreview()) {
+                $newsData = $newsDataRes;
             }
         }
         # add user account
         $activeModules = $this->getServiceManager()->get('MelisAssetManagerModulesService')->getActiveModules();
         $userAccountModuleIsLoaded = in_array('MelisCmsUserAccount', $activeModules);
-        if ($userAccountModuleIsLoaded) {
+        // No news (unknown, offline): nothing to complete, writing a property on [] was a fatal error (Mantis #0011271)
+        if ($userAccountModuleIsLoaded && is_object($newsData)) {
             //get Author data
             $authorId = $newsData->cnews_author_account ?? null;
             $userSiteService = $this->getServiceManager()->get('FrontUserAccountService');
@@ -178,13 +169,22 @@ class MelisCmsNewsShowNewsPlugin extends MelisTemplatingPlugin
                 }
             }
         }
-        if($renderType == 'front' && empty($finalData)) { 
-            $siteId = $this->getSiteIdByPageId($data['pageId']); 
-            $siteConfigSrv = $this->getServiceManager()->get('MelisCmsSitesPropertiesService');
-            $siteData = $siteConfigSrv->getSitePropAnd404BySiteId($siteId, true);
-            $page404 = $siteData->s404_page_id;  
-            header("Location: /id/".$page404);
-            exit; 
+        if($renderType == 'front' && empty($finalData)) {
+            // Redirect set on the response, not header() + exit in the middle of the page rendering, which
+            // gave an HTTP 500 or a blank page (Mantis #0011271). Detail pages are already sent to the 404
+            // page before rendering (MelisCmsNewsDetail404Listener), this covers the other pages.
+            // Front services only: MelisCmsSitesPropertiesService (back office) is not registered on the
+            // public site, asking for it was the HTTP 500. Site 404 page, else the cross-site one (as melis-front)
+            $siteId = $this->getSiteIdByPageId($data['pageId']);
+            $site404Table = $this->getServiceManager()->get('MelisEngineTableSite404');
+            $site404 = $site404Table->getEntryByField('s404_site_id', (int) $siteId)->current()
+                ?: $site404Table->getEntryByField('s404_site_id', -1)->current();
+            if (!empty($site404->s404_page_id)) {
+                $link404 = $this->getServiceManager()->get('MelisEngineTree')->getPageLink($site404->s404_page_id, true);
+                $response = $this->getServiceManager()->get('Application')->getResponse();
+                $response->getHeaders()->addHeaderLine('Location', $link404 ?: '/id/' . $site404->s404_page_id);
+                $response->setStatusCode(302);
+            }
         }
  
         // Create an array with the variables that will be available in the view
